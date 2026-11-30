@@ -7,6 +7,8 @@ and this project's packages adheres to [Semantic Versioning](http://semver.org/s
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-11-30
+
 ### Changed
 
 - Render either a CiliumNetworkPolicy or a NetworkPolicy per workload, and narrow them to the flows each workload needs: metrics scraping from the monitoring agent, the kube-apiserver only when Secrets or Certificates are monitored, and Vault only when the token exporter is configured.
@@ -434,7 +436,8 @@ and this project's packages adheres to [Semantic Versioning](http://semver.org/s
 - Tolerations changed to tolerate all taints.
 - Change priority class to `giantswarm-critical`.
 
-[Unreleased]: https://github.com/giantswarm/cert-exporter/compare/v2.14.2...HEAD
+[Unreleased]: https://github.com/giantswarm/cert-exporter/compare/v2.15.0...HEAD
+[2.15.0]: https://github.com/giantswarm/cert-exporter/compare/v2.14.2...v2.15.0
 [2.14.2]: https://github.com/giantswarm/cert-exporter/compare/v2.14.1...v2.14.2
 [2.14.1]: https://github.com/giantswarm/cert-exporter/compare/v2.14.0...v2.14.1
 [2.14.0]: https://github.com/giantswarm/cert-exporter/compare/v2.13.0...v2.14.0
