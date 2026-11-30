@@ -1,5 +1,77 @@
 {{- if .Values.daemonset.enabled }}
-{{ $privateSubnets := list "10.0.0.0/8" "172.16.0.0/12" "192.168.0.0/16" "100.64.0.0/10" }}
+{{- $daemonset := .Values.config.daemonset }}
+{{- $needsAPIServer := or $daemonset.monitorSecrets $daemonset.monitorCertificates }}
+{{- $vaultPort := "" }}
+{{- if and .Values.exporter.tokenPath .Values.vaultAddress }}
+{{- $url := urlParse .Values.vaultAddress }}
+{{- $vaultPort = regexFind "[0-9]+$" $url.host | default (ternary "443" "80" (eq $url.scheme "https")) }}
+{{- end }}
+{{- $needsDNS := and $vaultPort (not (has .Release.Namespace (list "kube-system" "giantswarm"))) }}
+{{- if .Values.ciliumNetworkPolicy.enabled }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: "{{ template "certExporter.daemonset.name" . }}"
+  labels:
+    {{- include "certExporter.daemonset.labels" . | nindent 4 }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "certExporter.daemonset.matchLabels" . | nindent 6 }}
+  egress:
+  {{- with .Values.ciliumNetworkPolicy.egress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    {{- if $needsAPIServer }}
+    # Reads TLS Secrets and cert-manager Certificates.
+    - toEntities:
+        - kube-apiserver
+    {{- end }}
+    {{- if $vaultPort }}
+    # Looks up the expiry of the Vault tokens found on the node.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: {{ $vaultPort | quote }}
+              protocol: TCP
+    {{- end }}
+    {{- if $needsDNS }}
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: coredns
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: k8s-dns-node-cache
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+            - port: "1053"
+              protocol: ANY
+    {{- end }}
+    {{- if not (or $needsAPIServer $vaultPort) }}
+    # Only reads certificate files from the node.
+    - {}
+    {{- end }}
+  {{- end }}
+  ingress:
+  {{- with .Values.ciliumNetworkPolicy.ingress }}
+    {{- toYaml . | nindent 4 }}
+  {{- else }}
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy-metrics
+      toPorts:
+        - ports:
+            - port: "9005"
+              protocol: TCP
+  {{- end }}
+{{- else }}
 kind: NetworkPolicy
 apiVersion: networking.k8s.io/v1
 metadata:
@@ -12,41 +84,44 @@ spec:
     matchLabels:
       {{- include "certExporter.daemonset.matchLabels" . | nindent 6 }}
   policyTypes:
-    - Ingress
-    - Egress
+  - Ingress
+  - Egress
   ingress:
-  - ports:
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/name: alloy
+          app.kubernetes.io/instance: alloy-metrics
+    ports:
     - port: 9005
       protocol: TCP
-    from:
-    - podSelector:
-        matchLabels:
-          app: prometheus
-    - podSelector:
-        matchLabels:
-          app.kubernetes.io/name: prometheus
-    {{ range $index, $privateSubnet := $privateSubnets }}
-    - ipBlock:
-        cidr: {{ $privateSubnet }}
-    {{ end }}
   egress:
+  {{- if or $needsAPIServer $vaultPort }}
+  - ports:
+    {{- if $needsAPIServer }}
+    - port: 443
+      protocol: TCP
+    - port: 6443
+      protocol: TCP
+    {{- end }}
+    {{- if and $vaultPort (not (and $needsAPIServer (eq $vaultPort "443"))) }}
+    - port: {{ $vaultPort }}
+      protocol: TCP
+    {{- end }}
+  {{- end }}
+  {{- if $needsDNS }}
   - ports:
     - port: 53
       protocol: UDP
-    # DNS uses TCP when the response is larger than 512 bytes
     - port: 53
       protocol: TCP
     - port: 1053
       protocol: UDP
-    # DNS uses TCP when the response is larger than 512 bytes
     - port: 1053
       protocol: TCP
-    # To scrape the vault token expiration
-    - port: 443
-      protocol: TCP
-    to:
-    {{ range $index, $privateSubnet := $privateSubnets }}
-    - ipBlock:
-        cidr: {{ $privateSubnet }}
-    {{- end }}
+  {{- end }}
+{{- end }}
 {{- end }}

@@ -32,6 +32,8 @@ vaultAddress: ""
 
 ciliumNetworkPolicy:
   enabled: false
+  egress: []
+  ingress: []
 
 serviceMonitor:
   enabled: true

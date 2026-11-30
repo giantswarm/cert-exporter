@@ -7,6 +7,11 @@ and this project's packages adheres to [Semantic Versioning](http://semver.org/s
 
 ## [Unreleased]
 
+### Changed
+
+- Render either a CiliumNetworkPolicy or a NetworkPolicy per workload, and narrow them to the flows each workload needs: metrics scraping from the monitoring agent, the kube-apiserver only when Secrets or Certificates are monitored, and Vault only when the token exporter is configured.
+- Add values to override the CiliumNetworkPolicy egress and ingress rules.
+
 ## [2.14.2] - 2026-11-27
 
 ### Fixed
