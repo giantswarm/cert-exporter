@@ -8,7 +8,7 @@ require (
 	github.com/giantswarm/micrologger v1.1.2
 	github.com/hashicorp/vault/api v1.23.0
 	github.com/prometheus/client_golang v1.25.0
-	github.com/spf13/afero v1.15.0
+	github.com/spf13/afero v1.16.1
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
