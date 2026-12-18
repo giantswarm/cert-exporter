@@ -18,5 +18,5 @@ spec:
       mode: Auto
       minAllowed: {{- toYaml .Values.deployment.resources.requests | nindent 8 }}
   updatePolicy:
-    updateMode: Auto
+    updateMode: Recreate
 {{- end }}
